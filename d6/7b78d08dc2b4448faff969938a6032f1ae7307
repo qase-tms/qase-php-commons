@@ -1,0 +1,37 @@
+README.md
+  s_0b72fe96da5da2::t_a6c2286abb6abc 11-12,38,42,50-52,58,81-82,163-165,208,245-247
+src/Client/ApiClientV1.php
+  s_0b72fe96da5da2::t_8a76b9f9ef9ef6 35,54-59,121,137-140,187,204,214,305-315
+src/Client/ApiClientV2.php
+  s_0b72fe96da5da2::t_785f79bcef13ca 158-160
+src/Loggers/Logger.php
+  s_0b72fe96da5da2::t_10d7dd56c48621 87,89-92
+src/Reporters/CoreReporter.php
+  s_0b72fe96da5da2::t_800f6dbbdafdb9 176-188,190-197
+src/Reporters/ReporterFactory.php
+  s_0b72fe96da5da2::t_6c6fa4a562796d 25,27-34,45-58
+tests/ApiClientV1RetryTest.php
+  s_0b72fe96da5da2::t_4b345cec666f93 1-100
+tests/ApiClientV2SendResultsTest.php
+  s_0b72fe96da5da2::t_d3b934f539e79a 160-184
+tests/CoreReporterStatusMappingTest.php
+  s_0b72fe96da5da2::t_8f54813e5f83ea 146-188
+tests/LoggerFilesTest.php
+  s_0b72fe96da5da2::t_e9d36fc0b682c8 1-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d67b78d08dc2b4448faff969938a6032f1ae7307",
+  "prompts": {},
+  "sessions": {
+    "s_0b72fe96da5da2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d01c0c8c-29d9-4aae-a4ce-d61168f4b1f9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}
