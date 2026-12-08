@@ -143,6 +143,49 @@ class CoreReporterStatusMappingTest extends TestCase
         $this->assertCount(1, $this->mockReporter->getResults());
         $this->assertEquals($result, $this->mockReporter->getResults()[0]);
     }
+
+    public function testStatusMappingAppliedToNestedSteps(): void
+    {
+        $this->statusMapping->setMapping(['skipped' => 'passed']);
+
+        $child = new Step();
+        $child->data->setAction('Child');
+        $child->execution->setStatus('skipped');
+
+        $parent = new Step();
+        $parent->data->setAction('Parent');
+        $parent->execution->setStatus('passed');
+        $parent->steps = [$child];
+
+        $result = new Result();
+        $result->title = 'Test Result';
+        $result->execution = new ResultExecution('passed');
+        $result->steps = [$parent];
+
+        $this->coreReporter->addResult($result);
+
+        $this->assertEquals('passed', $child->execution->getStatus());
+    }
+
+    public function testMappingToInvalidKeepsTheResultAndFailsTheStep(): void
+    {
+        $this->statusMapping->setMapping(['failed' => 'invalid']);
+
+        $step = new Step();
+        $step->data->setAction('Step');
+        $step->execution->setStatus('failed');
+
+        $result = new Result();
+        $result->title = 'Test Result';
+        $result->execution = new ResultExecution('failed');
+        $result->steps = [$step];
+
+        $this->coreReporter->addResult($result);
+
+        $this->assertSame([$result], $this->mockReporter->getResults());
+        $this->assertEquals('invalid', $result->execution->status);
+        $this->assertEquals('failed', $step->execution->getStatus());
+    }
 }
 
 /**

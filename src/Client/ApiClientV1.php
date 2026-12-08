@@ -32,6 +32,7 @@ class ApiClientV1 implements ClientInterface
     protected LoggerInterface $logger;
     protected TestopsConfig $config;
     protected Client $client;
+    protected RetryPolicy $retryPolicy;
     private Configuration $clientConfig;
     private string $appUrl;
 
@@ -50,6 +51,12 @@ class ApiClientV1 implements ClientInterface
             'timeout' => $this->config->api->getTimeout(),
             'connect_timeout' => $this->config->api->getTimeout(),
         ]);
+
+        $this->retryPolicy = new RetryPolicy(
+            $logger,
+            $this->config->api->getRetries(),
+            $this->config->api->getRetryBackoff()
+        );
     }
 
     protected function resolveApiHost(string $version): string
@@ -111,7 +118,7 @@ class ApiClientV1 implements ClientInterface
         return $this->tryApiCall('check project exist', function () use ($code) {
             $this->logger->debug('Check project exist: ' . $code);
             $projectsApi = new ProjectsApi($this->client, $this->clientConfig);
-            $project = $projectsApi->getProject($code);
+            $project = $this->retryPolicy->execute('check project exist', fn() => $projectsApi->getProject($code));
             $result = $project->getStatus() === true;
             if (!$result) {
                 $this->logger->debug('Project not found: ' . $code);
@@ -127,7 +134,10 @@ class ApiClientV1 implements ClientInterface
         return $this->tryApiCall('get environment', function () use ($code, $envName) {
             $this->logger->debug('Get environment: ' . $envName);
             $envApi = new EnvironmentsApi($this->client, $this->clientConfig);
-            $envs = $envApi->getEnvironments($code, null, $envName, 100);
+            $envs = $this->retryPolicy->execute(
+                'get environment',
+                fn() => $envApi->getEnvironments($code, null, $envName, 100)
+            );
             foreach ($envs->getResult()->getEntities() as $env) {
                 if ($env->getSlug() === $envName) {
                     $this->logger->debug('Environment found: ' . $envName);
@@ -174,6 +184,7 @@ class ApiClientV1 implements ClientInterface
                 $model->setConfigurations($configurations);
             }
 
+            // Not retried: a run created by a request whose response was lost would be created twice
             $run = $runApi->createRun($code, $model);
             $id = $run->getResult()->getId();
 
@@ -190,7 +201,7 @@ class ApiClientV1 implements ClientInterface
         $this->tryApiCall('complete test run', function () use ($code, $runId) {
             $this->logger->debug('Complete test run: ' . $runId);
             $runApi = new RunsApi($this->client, $this->clientConfig);
-            $runApi->completeRun($code, $runId);
+            $this->retryPolicy->execute('complete test run', fn() => $runApi->completeRun($code, $runId));
             $this->logger->info('Test run link: ' . $this->appUrl . '/run/' . $code . '/dashboard/' . $runId);
         });
     }
@@ -200,7 +211,7 @@ class ApiClientV1 implements ClientInterface
         return $this->tryApiCall('check test run exist', function () use ($code, $runId) {
             $this->logger->debug('Check test run exist: ' . $runId);
             $runApi = new RunsApi($this->client, $this->clientConfig);
-            $run = $runApi->getRun($code, $runId);
+            $run = $this->retryPolicy->execute('check test run exist', fn() => $runApi->getRun($code, $runId));
             $result = $run->getStatus() === true;
             if (!$result) {
                 $this->logger->debug('Test run not found: ' . $runId);
@@ -291,13 +302,17 @@ class ApiClientV1 implements ClientInterface
                     }
                 }
 
-                // Upload batch
-                $result = $attachApi->uploadAttachment($code, $fileObjects);
-
-                // Clean up temp files for this batch
-                foreach ($tempFiles as $tempFile) {
-                    if (file_exists($tempFile) && unlink($tempFile) === false) {
-                        $this->logger->error('Can not remove temporary attachment: ' . $tempFile);
+                // Each attempt reopens the files, and a repeated upload only leaves an unused copy behind
+                try {
+                    $result = $this->retryPolicy->execute(
+                        'upload attachments',
+                        fn() => $attachApi->uploadAttachment($code, $fileObjects)
+                    );
+                } finally {
+                    foreach ($tempFiles as $tempFile) {
+                        if (file_exists($tempFile) && unlink($tempFile) === false) {
+                            $this->logger->error('Can not remove temporary attachment: ' . $tempFile);
+                        }
                     }
                 }
 

@@ -40,10 +40,6 @@ class Logger implements LoggerInterface
             }
         }
 
-        // Create logs directory if file logging is enabled
-        if ($this->fileEnabled && !is_dir(getcwd() . '/logs')) {
-            mkdir(getcwd() . '/logs', 0755, true);
-        }
     }
 
     public function info(string $message): void
@@ -88,8 +84,12 @@ class Logger implements LoggerInterface
             fwrite(STDERR, $formattedMessage);
         }
 
-        // File output
+        // Created on first write, so a run that logs nothing leaves no logs/ directory behind
         if ($this->fileEnabled) {
+            $dir = dirname($this->logFilePath);
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
             file_put_contents($this->logFilePath, $logEntry, FILE_APPEND);
         }
     }

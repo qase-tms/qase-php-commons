@@ -172,18 +172,29 @@ class CoreReporter implements ReporterInterface
             }
         }
 
-        // Apply mapping to step statuses
         if (isset($result->steps) && is_array($result->steps)) {
-            foreach ($result->steps as $step) {
-                $originalStatus = $step->execution->getStatus();
-                $mappedStatus = $this->statusMapping->mapStatus($originalStatus);
+            $this->applyStatusMappingToSteps($result->steps);
+        }
+    }
 
-                if ($originalStatus !== $mappedStatus) {
-                    $step->execution->setStatus($mappedStatus);
-                    $stepTitle = $step->data->getAction() ?? '(unnamed)';
-                    $this->logger->info("Status mapping applied to step '{$stepTitle}': '$originalStatus' -> '$mappedStatus'");
-                }
+    private function applyStatusMappingToSteps(array $steps): void
+    {
+        foreach ($steps as $step) {
+            $originalStatus = $step->execution->getStatus();
+            $mappedStatus = $this->statusMapping->mapStatus($originalStatus);
+
+            // A step has no invalid status; failed is its nearest equivalent
+            if ($mappedStatus === 'invalid') {
+                $mappedStatus = 'failed';
             }
+
+            if ($originalStatus !== $mappedStatus) {
+                $step->execution->setStatus($mappedStatus);
+                $stepTitle = $step->data->getAction() ?? '(unnamed)';
+                $this->logger->info("Status mapping applied to step '{$stepTitle}': '$originalStatus' -> '$mappedStatus'");
+            }
+
+            $this->applyStatusMappingToSteps($step->steps);
         }
     }
 

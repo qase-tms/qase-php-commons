@@ -22,11 +22,16 @@ class ReporterFactory
     {
         $configLoader = new ConfigLoader();
         $config = $configLoader->getConfig();
-        $logger = new Logger($config->getDebug(), $config->getLogging());
+        $logger = self::loggerFor($config);
         $logger->debug("Loaded configuration: " . json_encode($config));
-        $hostInfo = new HostInfo();
-        $hostData = $hostInfo->getHostInfo($framework, $reporterName);
-        $logger->debug("Host data: " . json_encode($hostData));
+
+        // Host data only feeds API request headers, and collecting it shells out to composer
+        $hostData = [];
+        if ($config->getMode() === 'testops' || $config->getFallback() === 'testops') {
+            $hostInfo = new HostInfo();
+            $hostData = $hostInfo->getHostInfo($framework, $reporterName);
+            $logger->debug("Host data: " . json_encode($hostData));
+        }
         $reporter = self::createInternalReporter($logger, $config, false, $framework, $reporterName, $hostData);
         $fallbackReporter = self::createInternalReporter($logger, $config, true, $framework, $reporterName, $hostData);
 
@@ -35,6 +40,20 @@ class ReporterFactory
         $statusMapping->setMapping($config->getStatusMapping());
 
         return new CoreReporter($logger, $reporter, $fallbackReporter, $config->getRootSuite(), $statusMapping);
+    }
+
+    /**
+     * A logger that honours the debug and logging settings, for reporter-side code
+     * that logs outside the core reporter.
+     */
+    public static function createLogger(): LoggerInterface
+    {
+        return self::loggerFor((new ConfigLoader())->getConfig());
+    }
+
+    private static function loggerFor(QaseConfig $config): LoggerInterface
+    {
+        return new Logger($config->getDebug(), $config->getLogging());
     }
 
     private static function createInternalReporter(LoggerInterface $logger, QaseConfig $config, bool $fallback = false, string $framework = "", string $reporterName = "", array $hostData = []): ?InternalReporterInterface
