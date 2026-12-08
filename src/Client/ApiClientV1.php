@@ -8,6 +8,7 @@ use DateTime;
 use DateTimeZone;
 use Exception;
 use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\MimeType;
 use Qase\APIClientV1\Api\AttachmentsApi;
 use Qase\APIClientV1\Api\ConfigurationsApi;
 use Qase\APIClientV1\Api\EnvironmentsApi;
@@ -72,6 +73,33 @@ class ApiClientV1 implements ClientInterface
     // but serve the app on `<name>.qase.io`, so a cluster cannot be inferred.
     private const CLUSTER_APP_HOSTS = [
         'api-eu.qase.io' => 'app-eu.qase.io',
+    ];
+
+    private const MIME_EXTENSIONS = [
+        'application/json' => 'json',
+        'application/pdf' => 'pdf',
+        'application/xml' => 'xml',
+        'application/zip' => 'zip',
+        'application/gzip' => 'gz',
+        'application/x-yaml' => 'yaml',
+        'application/yaml' => 'yaml',
+        'text/yaml' => 'yaml',
+        'text/plain' => 'txt',
+        'text/html' => 'html',
+        'text/xml' => 'xml',
+        'text/csv' => 'csv',
+        'text/markdown' => 'md',
+        'text/css' => 'css',
+        'text/javascript' => 'js',
+        'application/javascript' => 'js',
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+        'image/svg+xml' => 'svg',
+        'image/bmp' => 'bmp',
+        'video/mp4' => 'mp4',
+        'video/webm' => 'webm',
     ];
 
     protected function resolveAppUrl(): string
@@ -277,27 +305,16 @@ class ApiClientV1 implements ClientInterface
                     if ($attachment->path) {
                         $fileObjects[] = new SplFileObject($attachment->path);
                     } elseif ($attachment->content) {
-                        $filepath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('qase_attach_', true) . '_' . ($attachment->title ?? 'attachment');
-                        if (file_put_contents($filepath, $attachment->content) === false) {
-                            $this->logger->error('Can not save attachment: ' . $filepath);
-                            // Clean up already created temp files
-                            foreach ($tempFiles as $tempFile) {
-                                if (file_exists($tempFile)) {
-                                    unlink($tempFile);
-                                }
-                            }
+                        $filepath = $this->writeContentAttachment($attachment);
+                        if ($filepath === null) {
+                            array_walk($tempFiles, fn($tempFile) => $this->removeTempAttachment($tempFile));
                             return null;
                         }
                         $fileObjects[] = new SplFileObject($filepath);
                         $tempFiles[] = $filepath;
                     } else {
                         $this->logger->error('Attachment has neither path nor content');
-                        // Clean up temp files
-                        foreach ($tempFiles as $tempFile) {
-                            if (file_exists($tempFile)) {
-                                unlink($tempFile);
-                            }
-                        }
+                        array_walk($tempFiles, fn($tempFile) => $this->removeTempAttachment($tempFile));
                         return null;
                     }
                 }
@@ -309,11 +326,7 @@ class ApiClientV1 implements ClientInterface
                         fn() => $attachApi->uploadAttachment($code, $fileObjects)
                     );
                 } finally {
-                    foreach ($tempFiles as $tempFile) {
-                        if (file_exists($tempFile) && unlink($tempFile) === false) {
-                            $this->logger->error('Can not remove temporary attachment: ' . $tempFile);
-                        }
-                    }
+                    array_walk($tempFiles, fn($tempFile) => $this->removeTempAttachment($tempFile));
                 }
 
                 // Extract hashes from result
@@ -334,6 +347,53 @@ class ApiClientV1 implements ClientInterface
             $this->logger->error('Failed to upload attachment(s): ' . $e->getMessage());
             return null;
         }
+    }
+
+    // Qase keeps the uploaded file name and Guzzle takes the part's Content-Type from its extension,
+    // so the content is written under its own title, in a directory of its own, with an extension that matches the mime
+    private function writeContentAttachment(Attachment $attachment): ?string
+    {
+        $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('qase_attach_', true);
+        if (!@mkdir($directory, 0700) && !is_dir($directory)) {
+            $this->logger->error('Can not create a directory for the attachment: ' . $directory);
+            return null;
+        }
+
+        $filepath = $directory . DIRECTORY_SEPARATOR . self::contentAttachmentFilename($attachment->title, $attachment->mime);
+        if (file_put_contents($filepath, $attachment->content) === false) {
+            $this->logger->error('Can not save attachment: ' . $filepath);
+            @rmdir($directory);
+            return null;
+        }
+
+        return $filepath;
+    }
+
+    private function removeTempAttachment(string $filepath): void
+    {
+        if (file_exists($filepath) && unlink($filepath) === false) {
+            $this->logger->error('Can not remove temporary attachment: ' . $filepath);
+            return;
+        }
+        @rmdir(dirname($filepath));
+    }
+
+    private static function contentAttachmentFilename(?string $title, ?string $mime): string
+    {
+        $filename = trim(str_replace(['/', '\\', "\0"], '_', (string)$title));
+        if ($filename === '' || $filename === '.' || $filename === '..') {
+            $filename = 'attachment';
+        }
+
+        $mime = $mime === null ? '' : strtolower(trim(explode(';', $mime)[0]));
+        $extension = self::MIME_EXTENSIONS[$mime] ?? null;
+        if ($extension !== null
+            && MimeType::fromFilename($filename) !== $mime
+            && strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== $extension) {
+            $filename .= '.' . $extension;
+        }
+
+        return $filename;
     }
 
     /**
