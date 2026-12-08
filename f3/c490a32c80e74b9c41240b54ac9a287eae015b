@@ -1,0 +1,31 @@
+composer.json
+  s_0b72fe96da5da2::t_f491bc7df16b12 43
+src/Client/ApiClientV1.php
+  s_0b72fe96da5da2::t_49efa91267f4dd 11,78-104,308-310,317,329,352-398
+tests/ApiClientV1AttachmentNameTest.php
+  s_fddcf13d01ddf1::t_8576e1899483ee 1-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f3c490a32c80e74b9c41240b54ac9a287eae015b",
+  "prompts": {},
+  "sessions": {
+    "s_0b72fe96da5da2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d01c0c8c-29d9-4aae-a4ce-d61168f4b1f9",
+        "model": "unknown"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    },
+    "s_fddcf13d01ddf1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3dd878e5-d485-4360-8b1a-ceeb62f86377",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}
