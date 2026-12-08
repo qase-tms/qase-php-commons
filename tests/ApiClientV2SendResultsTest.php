@@ -157,6 +157,31 @@ class ApiClientV2SendResultsTest extends TestCase
         $this->assertSame('issues a challenge — OTP emailed … “quoted”', $sent['title']);
     }
 
+    public function testStepExpectedResultIsSentWithTheAction(): void
+    {
+        $client = $this->createClient([$this->accepted()]);
+
+        $child = new Step();
+        $child->data->setAction('Open the cart');
+        $child->data->setExpectedResult('The cart lists one item');
+        $child->execution->setStatus('passed');
+
+        $parent = new Step();
+        $parent->data->setAction('Checkout');
+        $parent->execution->setStatus('passed');
+        $parent->steps = [$child];
+
+        $result = $this->makeResult();
+        $result->steps = [$parent];
+
+        $client->sendResults('TEST', 1, [$result]);
+
+        $sent = json_decode((string)$this->history[0]['request']->getBody(), true)['results'][0]['steps'][0];
+        $this->assertArrayNotHasKey('expected_result', $sent['data']);
+        $this->assertSame('Open the cart', $sent['steps'][0]['data']['action']);
+        $this->assertSame('The cart lists one item', $sent['steps'][0]['data']['expected_result']);
+    }
+
     public function testRequestTimeoutIsAppliedToTheHttpClient(): void
     {
         $config = $this->createConfig();

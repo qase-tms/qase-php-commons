@@ -30,7 +30,6 @@ class ApiClientV2 extends ApiClientV1
 {
     private Configuration $clientV2Config;
     private Client $clientV2;
-    private RetryPolicy $retryPolicy;
 
     public function __construct(LoggerInterface $logger, TestopsConfig $config, string $framework = "", string $reporterName = "", array $hostData = [])
     {
@@ -49,12 +48,6 @@ class ApiClientV2 extends ApiClientV1
             'timeout' => $this->config->api->getTimeout(),
             'connect_timeout' => $this->config->api->getTimeout(),
         ]);
-
-        $this->retryPolicy = new RetryPolicy(
-            $logger,
-            $this->config->api->getRetries(),
-            $this->config->api->getRetryBackoff()
-        );
     }
 
     /**
@@ -162,6 +155,9 @@ class ApiClientV2 extends ApiClientV1
 
         $dataModel = new ResultStepData();
         $dataModel->setAction(Utf8::scrub($step->data->getAction()));
+        if ($step->data->getExpectedResult() !== null) {
+            $dataModel->setExpectedResult(Utf8::scrub($step->data->getExpectedResult()));
+        }
         $model->setData($dataModel);
 
         $executionModel = new ResultStepExecution();
