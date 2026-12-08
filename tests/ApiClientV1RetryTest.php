@@ -93,6 +93,8 @@ class ApiClientV1RetryTest extends TestCase
         $stack->push(Middleware::history($this->history));
 
         $property = new ReflectionProperty(ApiClientV1::class, 'client');
+        // PHP 8.0 cannot write a protected property through reflection without it
+        $property->setAccessible(true);
         $property->setValue($client, new Client(['handler' => $stack]));
 
         return $client;
