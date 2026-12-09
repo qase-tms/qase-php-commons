@@ -16,6 +16,7 @@ class QaseConfig
     public ?array $logging = null;
     public TestopsConfig $testops;
     public ReportConfig $report;
+    public FrameworkConfig $framework;
 
     public function __construct()
     {
@@ -25,6 +26,7 @@ class QaseConfig
         $this->logging = null;
         $this->testops = new TestopsConfig();
         $this->report = new ReportConfig();
+        $this->framework = new FrameworkConfig();
     }
 
     public function getMode(): string
