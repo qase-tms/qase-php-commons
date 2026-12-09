@@ -43,12 +43,21 @@ class ReporterFactory
     }
 
     /**
+     * The resolved configuration (config file overridden by environment variables),
+     * for reporter-side code that depends on an option.
+     */
+    public static function loadConfig(): QaseConfig
+    {
+        return (new ConfigLoader())->getConfig();
+    }
+
+    /**
      * A logger that honours the debug and logging settings, for reporter-side code
      * that logs outside the core reporter.
      */
     public static function createLogger(): LoggerInterface
     {
-        return self::loggerFor((new ConfigLoader())->getConfig());
+        return self::loggerFor(self::loadConfig());
     }
 
     private static function loggerFor(QaseConfig $config): LoggerInterface

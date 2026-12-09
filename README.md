@@ -36,6 +36,10 @@ All configuration options are listed in the table below:
 | Enable debug logs                                                                                                          | `debug`                    | `QASE_DEBUG`                    | `False`                                 | No       | `True`, `False`            |
 | Enable console logging                                                                                                     | `logging.console`          | `QASE_LOGGING_CONSOLE`          | `True`                                  | No       | `True`, `False`            |
 | Enable file logging. `logs/log_<date>.log` in the working directory, created on the first entry                              | `logging.file`             | `QASE_LOGGING_FILE`             | `True`                                  | No       | `True`, `False`            |
+| **Framework integration** (see [Framework options](#framework-options))                                                    |                            |                                 |                                         |          |                            |
+| Send the test framework's groups as Qase tags                                                                              | `framework.tagsFromGroups` | `QASE_FRAMEWORK_TAGS_FROM_GROUPS` | `False`                               | No       | `True`, `False`            |
+| Report an incomplete test as `skipped` instead of `failed`                                                                 | `framework.incompleteAsSkipped` | `QASE_FRAMEWORK_INCOMPLETE_AS_SKIPPED` | `False`                     | No       | `True`, `False`            |
+| Attach the screenshot and page source the framework saved for a failed test (Codeception)                                  | `framework.attachFailureArtifacts` | `QASE_FRAMEWORK_ATTACH_FAILURE_ARTIFACTS` | `False`               | No       | `True`, `False`            |
 | **Qase Report configuration**                                                                                              |                            |                                 |                                         |          |                            |
 | Driver used for report mode                                                                                                | `report.driver`            | `QASE_REPORT_DRIVER`            | `local`                                 | No       | `local`                    |
 | Path to save the report                                                                                                    | `report.connection.path`   | `QASE_REPORT_CONNECTION_PATH`   | `./build/qase-report`                   |          |                            |
@@ -74,6 +78,11 @@ All configuration options are listed in the table below:
   "statusMapping": {
     "invalid": "failed",
     "skipped": "passed"
+  },
+  "framework": {
+    "tagsFromGroups": true,
+    "incompleteAsSkipped": true,
+    "attachFailureArtifacts": true
   },
   "report": {
     "driver": "local",
@@ -260,6 +269,26 @@ export QASE_STATUS_MAPPING="invalid=failed,skipped=passed"
 * Source and target cannot be the same (redundant mappings are ignored)
 * Case-sensitive validation (e.g., `PASSED` is invalid, use `passed`)
 * Non-string values are ignored
+
+### Framework options
+
+These options change how the test framework's own data is reported. All are off by default, so results do not
+change until you turn one on.
+
+* `framework.tagsFromGroups`: the test's groups become Qase tags, merged with the tags set by the reporter's own
+  attribute or method without duplicates. Groups come from `#[Group]` in PHPUnit (and `@group` before PHPUnit 12),
+  `->group()` and `uses()->group()` in Pest, and `@group` or `#[Group]` in Codeception.
+* `framework.incompleteAsSkipped`: a test marked incomplete (`markTestIncomplete()`, a Pest test declared without a
+  body, Codeception `$scenario->incomplete()`) is reported as `skipped`. Without it, an incomplete test is reported as
+  `failed`. Status mapping is applied after this option. A Pest `->todo()` test is reported as `skipped` either way.
+* `framework.attachFailureArtifacts`: a failed Codeception test gets the files its modules saved for the failure,
+  such as the WebDriver screenshot (`.png`) and page source (`.html`) in `tests/_output`.
+
+```bash
+export QASE_FRAMEWORK_TAGS_FROM_GROUPS=true
+export QASE_FRAMEWORK_INCOMPLETE_AS_SKIPPED=true
+export QASE_FRAMEWORK_ATTACH_FAILURE_ARTIFACTS=true
+```
 
 ### External Issue Integration
 

@@ -106,6 +106,10 @@ class ConfigLoader
             $config->testops->setStatusFilter($data['testops']['statusFilter']);
         }
 
+        if (isset($data['framework']['tagsFromGroups'])) $config->framework->setTagsFromGroups(self::toBool($data['framework']['tagsFromGroups']));
+        if (isset($data['framework']['incompleteAsSkipped'])) $config->framework->setIncompleteAsSkipped(self::toBool($data['framework']['incompleteAsSkipped']));
+        if (isset($data['framework']['attachFailureArtifacts'])) $config->framework->setAttachFailureArtifacts(self::toBool($data['framework']['attachFailureArtifacts']));
+
         if (isset($data['report']['driver'])) $config->report->setDriver($data['report']['driver']);
 
         if (isset($data['report']['connection']['path'])) $config->report->connection->setPath($data['report']['connection']['path']);
@@ -203,6 +207,15 @@ class ConfigLoader
                 case "qase_testops_status_filter":
                     $this->parseStatusFilter($value);
                     break;
+                case "qase_framework_tags_from_groups":
+                    $this->config->framework->setTagsFromGroups(self::toBool($value));
+                    break;
+                case "qase_framework_incomplete_as_skipped":
+                    $this->config->framework->setIncompleteAsSkipped(self::toBool($value));
+                    break;
+                case "qase_framework_attach_failure_artifacts":
+                    $this->config->framework->setAttachFailureArtifacts(self::toBool($value));
+                    break;
                 case "qase_report_driver":
                     $this->config->report->setDriver($value);
                     break;
@@ -215,6 +228,11 @@ class ConfigLoader
             }
         }
         $this->finalizeExternalLink();
+    }
+
+    private static function toBool($value): bool
+    {
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
